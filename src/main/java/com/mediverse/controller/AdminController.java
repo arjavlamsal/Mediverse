@@ -6,9 +6,11 @@ import com.mediverse.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
 import java.util.Optional;
 
 @Controller
@@ -58,6 +60,48 @@ public class AdminController {
     public String users(Model model) {
         model.addAttribute("users", userService.findAllUsers());
         return "admin/users";
+    }
+
+    @GetMapping("/users/new")
+    public String newUser(Model model) {
+        model.addAttribute("user", new User());
+        model.addAttribute("roles", Role.values());
+        return "admin/user-new";
+    }
+
+    @PostMapping("/users/new")
+    public String createUser(@ModelAttribute User user, BindingResult result, 
+                           Model model, RedirectAttributes redirectAttributes) {
+        if (result.hasErrors()) {
+            model.addAttribute("roles", Role.values());
+            return "admin/user-new";
+        }
+
+        // Check if email already exists
+        if (userService.existsByEmail(user.getEmail())) {
+            model.addAttribute("error", "Email address is already registered");
+            model.addAttribute("roles", Role.values());
+            return "admin/user-new";
+        }
+
+        try {
+            user.setIsActive(true);
+            User savedUser = userService.saveUser(user);
+            
+            // Create corresponding profile based on role
+            if (user.getRole() == Role.PATIENT) {
+                Patient patient = new Patient(savedUser);
+                patientRepository.save(patient);
+            }
+            
+            redirectAttributes.addFlashAttribute("success", "User created successfully!");
+            return "redirect:/admin/users";
+            
+        } catch (Exception e) {
+            model.addAttribute("error", "Error creating user: " + e.getMessage());
+            model.addAttribute("roles", Role.values());
+            return "admin/user-new";
+        }
     }
 
     @GetMapping("/users/{id}/edit")
@@ -306,6 +350,45 @@ public class AdminController {
         return "redirect:/admin/departments";
     }
 
+    @GetMapping("/departments/{id}/view")
+    public String viewDepartment(@PathVariable Long id, Model model) {
+        Optional<Department> departmentOpt = departmentRepository.findById(id);
+        if (departmentOpt.isPresent()) {
+            Department department = departmentOpt.get();
+            model.addAttribute("department", department);
+            
+            // Get doctors in this department
+            List<Doctor> doctors = doctorRepository.findByDepartmentId(id);
+            model.addAttribute("doctors", doctors);
+            
+            // Get appointment count for this department
+            int appointmentCount = 0;
+            for (Doctor doctor : doctors) {
+                appointmentCount += appointmentRepository.findByDoctorIdOrderByDateAsc(doctor.getId()).size();
+            }
+            model.addAttribute("appointmentCount", appointmentCount);
+            
+            return "admin/department-view";
+        }
+        return "redirect:/admin/departments";
+    }
+
+    @GetMapping("/departments/{id}/doctors")
+    public String departmentDoctors(@PathVariable Long id, Model model) {
+        Optional<Department> departmentOpt = departmentRepository.findById(id);
+        if (departmentOpt.isPresent()) {
+            Department department = departmentOpt.get();
+            model.addAttribute("department", department);
+            
+            // Get doctors in this department
+            List<Doctor> doctors = doctorRepository.findByDepartmentId(id);
+            model.addAttribute("doctors", doctors);
+            
+            return "admin/department-doctors";
+        }
+        return "redirect:/admin/departments";
+    }
+
     // ==================== APPOINTMENT MANAGEMENT ====================
     
     @GetMapping("/appointments")
@@ -387,5 +470,63 @@ public class AdminController {
         model.addAttribute("cancelledAppointments", cancelledAppointments);
         
         return "admin/reports";
+    }
+
+    // ==================== ADDITIONAL VIEW ROUTES ====================
+    
+    @GetMapping("/users/{id}/view")
+    public String viewUser(@PathVariable Long id, Model model) {
+        Optional<User> userOpt = userService.findById(id);
+        if (userOpt.isPresent()) {
+            model.addAttribute("user", userOpt.get());
+            return "admin/user-view";
+        }
+        return "redirect:/admin/users";
+    }
+    
+    @GetMapping("/patients/{id}/view")
+    public String viewPatient(@PathVariable Long id, Model model) {
+        Optional<Patient> patientOpt = patientRepository.findById(id);
+        if (patientOpt.isPresent()) {
+            model.addAttribute("patient", patientOpt.get());
+            return "admin/patient-view";
+        }
+        return "redirect:/admin/patients";
+    }
+    
+    @GetMapping("/patients/{id}/medical-history")
+    public String patientMedicalHistory(@PathVariable Long id, Model model) {
+        Optional<Patient> patientOpt = patientRepository.findById(id);
+        if (patientOpt.isPresent()) {
+            Patient patient = patientOpt.get();
+            model.addAttribute("patient", patient);
+            // Get patient's appointments for medical history
+            model.addAttribute("appointments", appointmentRepository.findByPatientIdOrderByDateDesc(patient.getId()));
+            return "admin/patient-medical-history";
+        }
+        return "redirect:/admin/patients";
+    }
+    
+    @GetMapping("/doctors/{id}/view")
+    public String viewDoctor(@PathVariable Long id, Model model) {
+        Optional<Doctor> doctorOpt = doctorRepository.findById(id);
+        if (doctorOpt.isPresent()) {
+            model.addAttribute("doctor", doctorOpt.get());
+            return "admin/doctor-view";
+        }
+        return "redirect:/admin/doctors";
+    }
+    
+    @GetMapping("/doctors/{id}/schedule")
+    public String doctorSchedule(@PathVariable Long id, Model model) {
+        Optional<Doctor> doctorOpt = doctorRepository.findById(id);
+        if (doctorOpt.isPresent()) {
+            Doctor doctor = doctorOpt.get();
+            model.addAttribute("doctor", doctor);
+            // Get doctor's appointments for schedule view
+            model.addAttribute("appointments", appointmentRepository.findByDoctorIdOrderByDateAsc(doctor.getId()));
+            return "admin/doctor-schedule";
+        }
+        return "redirect:/admin/doctors";
     }
 }

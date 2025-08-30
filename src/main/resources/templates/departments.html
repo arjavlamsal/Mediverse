@@ -200,7 +200,7 @@
                     
                     <!-- Action Buttons -->
                     <div class="space-y-2">
-                        <a href="/doctors" class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition duration-300 text-center block text-sm">
+                        <a th:href="@{/doctors(departmentId=${department.id})}" class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition duration-300 text-center block text-sm">
                             View Doctors
                         </a>
                         <div sec:authorize="!isAuthenticated()">

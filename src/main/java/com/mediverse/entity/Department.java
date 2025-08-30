@@ -43,6 +43,9 @@ public class Department {
     @OneToMany(mappedBy = "department", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Doctor> doctors = new ArrayList<>();
     
+    @Transient
+    private int doctorCount = 0;
+    
     // Constructors
     public Department() {
         this.createdAt = LocalDateTime.now();
@@ -156,6 +159,14 @@ public class Department {
     public void removeDoctor(Doctor doctor) {
         doctors.remove(doctor);
         doctor.setDepartment(null);
+    }
+    
+    public int getDoctorCount() {
+        return doctorCount;
+    }
+    
+    public void setDoctorCount(int doctorCount) {
+        this.doctorCount = doctorCount;
     }
     
     @Override

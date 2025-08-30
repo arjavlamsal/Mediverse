@@ -191,6 +191,97 @@ public class PatientController {
         User currentUser = userOptional.get();
         model.addAttribute("user", currentUser);
         
+        // Find or create patient record
+        Optional<Patient> patientOptional = patientRepository.findByUser(currentUser);
+        if (patientOptional.isPresent()) {
+            model.addAttribute("patient", patientOptional.get());
+        } else {
+            // Create a new patient record if it doesn't exist
+            model.addAttribute("patient", new Patient());
+        }
+        
         return "patient/profile";
+    }
+    
+    @GetMapping("/profile/edit")
+    public String editProfile(Model model, Authentication authentication) {
+        String email = authentication.getName();
+        Optional<User> userOptional = userService.findByEmail(email);
+        
+        if (userOptional.isEmpty() || !userOptional.get().getRole().name().equals("PATIENT")) {
+            return "redirect:/login?error=unauthorized";
+        }
+
+        User currentUser = userOptional.get();
+        model.addAttribute("user", currentUser);
+        
+        // Find or create patient record
+        Optional<Patient> patientOptional = patientRepository.findByUser(currentUser);
+        Patient patient;
+        if (patientOptional.isPresent()) {
+            patient = patientOptional.get();
+        } else {
+            // Create a new patient record if it doesn't exist
+            patient = new Patient();
+            patient.setUser(currentUser);
+            patient.setPatientId("PAT" + String.format("%06d", currentUser.getId()));
+        }
+        model.addAttribute("patient", patient);
+        
+        return "patient/profile-edit";
+    }
+    
+    @PostMapping("/profile/edit")
+    public String updateProfile(@Valid @ModelAttribute Patient patient, 
+                              BindingResult result,
+                              Authentication authentication,
+                              RedirectAttributes redirectAttributes) {
+        String email = authentication.getName();
+        Optional<User> userOptional = userService.findByEmail(email);
+        
+        if (userOptional.isEmpty() || !userOptional.get().getRole().name().equals("PATIENT")) {
+            return "redirect:/login?error=unauthorized";
+        }
+
+        User currentUser = userOptional.get();
+        
+        try {
+            // Find existing patient record or create new one
+            Optional<Patient> existingPatientOptional = patientRepository.findByUser(currentUser);
+            Patient existingPatient;
+            
+            if (existingPatientOptional.isPresent()) {
+                existingPatient = existingPatientOptional.get();
+            } else {
+                existingPatient = new Patient();
+                existingPatient.setUser(currentUser);
+                existingPatient.setPatientId("PAT" + String.format("%06d", currentUser.getId()));
+            }
+            
+            // Update patient information
+            existingPatient.setDateOfBirth(patient.getDateOfBirth());
+            existingPatient.setGender(patient.getGender());
+            existingPatient.setBloodGroup(patient.getBloodGroup());
+            existingPatient.setEmergencyContactName(patient.getEmergencyContactName());
+            existingPatient.setEmergencyContactPhone(patient.getEmergencyContactPhone());
+            existingPatient.setMedicalHistory(patient.getMedicalHistory());
+            existingPatient.setAllergies(patient.getAllergies());
+            existingPatient.setCurrentMedications(patient.getCurrentMedications());
+            existingPatient.setAddress(patient.getAddress());
+            
+            // Update user information
+            currentUser.setPhoneNumber(patient.getUser().getPhoneNumber());
+            
+            // Save both user and patient
+            userService.updateUser(currentUser);
+            patientRepository.save(existingPatient);
+            
+            redirectAttributes.addFlashAttribute("success", "Profile updated successfully!");
+            return "redirect:/patient/profile";
+            
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "Error updating profile: " + e.getMessage());
+            return "redirect:/patient/profile/edit";
+        }
     }
 }

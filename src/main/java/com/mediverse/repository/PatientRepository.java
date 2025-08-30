@@ -1,6 +1,7 @@
 package com.mediverse.repository;
 
 import com.mediverse.entity.Patient;
+import com.mediverse.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +16,8 @@ public interface PatientRepository extends JpaRepository<Patient, Long> {
     Optional<Patient> findByPatientId(String patientId);
     
     Optional<Patient> findByUserId(Long userId);
+    
+    Optional<Patient> findByUser(User user);
     
     @Query("SELECT p FROM Patient p WHERE p.user.email = :email")
     Optional<Patient> findByUserEmail(@Param("email") String email);
