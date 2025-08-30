@@ -445,6 +445,34 @@ public class AdminController {
         return "redirect:/admin/appointments";
     }
 
+    @GetMapping("/appointments/{id}/cancel")
+    public String cancelAppointment(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            Optional<Appointment> appointmentOpt = appointmentRepository.findById(id);
+            if (appointmentOpt.isPresent()) {
+                Appointment appointment = appointmentOpt.get();
+                appointment.setStatus(AppointmentStatus.CANCELLED);
+                appointmentRepository.save(appointment);
+                redirectAttributes.addFlashAttribute("success", "Appointment cancelled successfully!");
+            } else {
+                redirectAttributes.addFlashAttribute("error", "Appointment not found!");
+            }
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "Error cancelling appointment: " + e.getMessage());
+        }
+        return "redirect:/admin/appointments";
+    }
+
+    @GetMapping("/appointments/{id}/view")
+    public String viewAppointment(@PathVariable Long id, Model model) {
+        Optional<Appointment> appointmentOpt = appointmentRepository.findById(id);
+        if (appointmentOpt.isPresent()) {
+            model.addAttribute("appointment", appointmentOpt.get());
+            return "admin/appointment-view";
+        }
+        return "redirect:/admin/appointments";
+    }
+
     // ==================== REPORTS ====================
     
     @GetMapping("/reports")

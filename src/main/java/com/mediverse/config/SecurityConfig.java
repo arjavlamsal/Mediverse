@@ -84,7 +84,8 @@ public class SecurityConfig {
                 .logoutUrl("/logout")
                 .logoutSuccessUrl("/")
                 .invalidateHttpSession(true)
-                .deleteCookies("JSESSIONID")
+                .deleteCookies("JSESSIONID", "remember-me")
+                .clearAuthentication(true)
                 .permitAll()
             )
             .sessionManagement(session -> session
